@@ -5,4 +5,4 @@ This is the implementation of a distributed key-value store as followed by the i
 
 ## Group Members
 - [Amaury Quilliec](https://github.com/Aliec-AQ)
-- [Freddy Bindelle](https://github.com/)
+- [Freddy Bindele](https://github.com/Freddy-Bindele)
