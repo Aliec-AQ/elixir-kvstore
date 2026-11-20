@@ -7,6 +7,6 @@ erl_crash.dump
 *.ez
 *.beam
 /data/
-
+/log/
 # ExUnit @tag :tmp_dir
 /tmp/

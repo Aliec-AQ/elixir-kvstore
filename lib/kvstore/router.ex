@@ -25,25 +25,32 @@ defmodule KVStore.Router do
 
   @doc "Stores `value` under `key`."
   @spec put(key(), value()) :: :ok | {:error, term()}
-  def put(_key, _value) do
-    # TODO (version 1): send the value to the node responsible for the key.
+  def put(key, value) do
+    case replicas(key) do
+      [owner | _] -> Server.put(owner, key, value)
+      [] -> {:error, :no_servers}
+    end
     # TODO (version 2): send it to all N replicas.
-    {:error, :not_implemented}
   end
 
   @doc "Reads `key`."
   @spec get(key()) :: {:ok, value()} | {:error, :not_found | term()}
-  def get(_key) do
-    # TODO (version 1): read from the node responsible for the key.
+  def get(key) do
+    case replicas(key) do
+      [owner | _] -> Server.get(owner, key)
+      [] -> {:error, :no_servers}
+    end
     # TODO (version 2): if that node does not answer, try the next replica.
-    {:error, :not_implemented}
   end
 
   @doc "Removes `key`.  Succeeds whether or not the key existed."
   @spec delete(key()) :: :ok | {:error, term()}
-  def delete(_key) do
-    # TODO (version 1), then version 2 like put/2.
-    {:error, :not_implemented}
+  def delete(key) do
+    case replicas(key) do
+      [owner | _] -> Server.delete(owner, key)
+      [] -> {:error, :no_servers}
+    end
+    # then version 2 like put/2.
   end
 
   @doc """
@@ -56,8 +63,23 @@ defmodule KVStore.Router do
   """
   @spec keys() :: {:ok, [key()]} | {:error, term()}
   def keys do
-    # TODO (version 1)
-    {:error, :not_implemented}
+    case Membership.servers() do
+      [] ->
+        {:error, :no_servers}
+
+      servers ->
+        keys =
+          servers
+          |> :erpc.multicall(Server, :local_keys, [], KVStore.request_timeout())
+          |> Enum.flat_map(fn
+            {:ok, keys} when is_list(keys) -> keys
+            _ -> []
+          end)
+          |> Enum.uniq()
+          |> Enum.sort()
+
+        {:ok, keys}
+    end
   end
 
   @doc "The nodes that should hold `key`, most preferred first."

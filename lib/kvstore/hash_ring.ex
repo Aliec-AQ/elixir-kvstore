@@ -35,10 +35,13 @@ defmodule KVStore.HashRing do
   pattern match such as `<<weight::unsigned-integer-size(64), _::binary>> = ...`.
   """
   @spec score(key(), node()) :: score()
-  def score(_key, _node) do
+  def score(key, node) do
     # TODO: implement me.  Giving every node the same score is what makes the
     # placeholder below put every key on the same node.
-    0
+    <<weight::unsigned-integer-size(64), _rest::binary>> =
+      :crypto.hash(:sha256, :erlang.term_to_binary({key, node}))
+
+    weight
   end
 
   @doc """
@@ -55,14 +58,19 @@ defmodule KVStore.HashRing do
   score with a deterministic tie-break, and `Enum.take/2` finishes the job.
   """
   @spec preference_list(key(), [node()], pos_integer()) :: [node()]
-  def preference_list(_key, nodes, n) do
+  def preference_list(_key, [], _n), do: []
+
+  def preference_list(key, nodes, n) when is_list(nodes) and n > 0 do
     # TODO: implement me.
     #
     # This placeholder is a *correct* placement -- it always returns the same
     # nodes for the same membership -- but a useless one: it ignores the key,
     # so every key lands on the same node, and changing the membership moves
     # everything.  Replace it with the ranking described above.
-    nodes |> Enum.sort() |> Enum.take(n)
+    nodes
+    |> Enum.uniq()
+    |> Enum.sort_by(fn node -> {-score(key, node), node} end)
+    |> Enum.take(n)
   end
 
   @doc """
