@@ -27,30 +27,52 @@ defmodule KVStore.Router do
   @spec put(key(), value()) :: :ok | {:error, term()}
   def put(key, value) do
     case replicas(key) do
-      [owner | _] -> Server.put(owner, key, value)
-      [] -> {:error, :no_servers}
+      [] ->
+        {:error, :no_servers}
+
+      replicas ->
+        replicas
+        |> Enum.map(fn node -> Server.put(node, key, value) end)
+        |> Enum.reduce_while(:ok, fn
+          :ok, acc -> {:cont, acc}
+          {:error, reason}, _acc -> {:halt, {:error, reason}}
+        end)
     end
-    # TODO (version 2): send it to all N replicas.
   end
 
   @doc "Reads `key`."
   @spec get(key()) :: {:ok, value()} | {:error, :not_found | term()}
   def get(key) do
     case replicas(key) do
-      [owner | _] -> Server.get(owner, key)
-      [] -> {:error, :no_servers}
+      [] ->
+        {:error, :no_servers}
+
+      replicas ->
+        replicas
+        |> Enum.map(fn node -> Server.get(node, key) end)
+        |> Enum.reduce_while({:error, :not_found}, fn
+          {:ok, value}, _acc -> {:halt, {:ok, value}}
+          {:error, :not_found}, acc -> {:cont, acc}
+        end)
     end
-    # TODO (version 2): if that node does not answer, try the next replica.
+
   end
 
   @doc "Removes `key`.  Succeeds whether or not the key existed."
   @spec delete(key()) :: :ok | {:error, term()}
   def delete(key) do
     case replicas(key) do
-      [owner | _] -> Server.delete(owner, key)
-      [] -> {:error, :no_servers}
+      [] ->
+        {:error, :no_servers}
+
+      replicas ->
+        replicas
+        |> Enum.map(fn node -> Server.delete(node, key) end)
+        |> Enum.reduce_while(:ok, fn
+          :ok, acc -> {:cont, acc}
+          {:error, reason}, _acc -> {:halt, {:error, reason}}
+        end)
     end
-    # then version 2 like put/2.
   end
 
   @doc """

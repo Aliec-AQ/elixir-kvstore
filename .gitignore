@@ -10,3 +10,4 @@ erl_crash.dump
 /log/
 # ExUnit @tag :tmp_dir
 /tmp/
+.elixir_ls/
