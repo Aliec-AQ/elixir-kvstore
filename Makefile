@@ -1,12 +1,13 @@
-.PHONY: test_v1 test_v2
+.PHONY: tests demos
 
-test_v1: 
+tests: 
 	mix test test/hash_ring_test.exs
-	./scripts/demo.sh 3
-	./scripts/demo.sh 5
-	
-test_v2:
-	mix test test/hash_ring_test.exs
-	./scripts/demo.sh 3
-	./scripts/demo.sh 5
 	mix test test/server_test.exs
+	mix test test/rebalance_test.exs
+
+demos:
+	./scripts/demo.sh 3
+	./scripts/demo.sh 5
+
+harness:
+	mix test test/test_implementation.exs
