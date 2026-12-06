@@ -65,17 +65,15 @@ defmodule KVStore.Server do
   """
   @spec merge(node(), [{term(), term()}]) :: :ok | {:error, term()}
   def merge(node, entries) do
-    # TODO (version 3)
-    _ = {node, entries}
-    {:error, :not_implemented}
+    safe_call(node,{:merge, entries})
+    |> unwrap()
   end
 
   @doc "Makes `node` forget `keys` -- it is no longer one of their replicas."
   @spec drop(node(), [term()]) :: :ok | {:error, term()}
   def drop(node, keys) do
-    # TODO (version 3)
-    _ = {node, keys}
-    {:error, :not_implemented}
+    safe_call(node,{:drop,keys})
+    |> unwrap()
   end
 
   # ------------------------------------------------------------------
@@ -117,8 +115,19 @@ defmodule KVStore.Server do
   """
   @spec handoff_all([node()]) :: :ok
   def handoff_all(remaining) do
-    # TODO (version 3)
-    _ = remaining
+        local_entries()
+    |> Enum.reduce(%{}, fn {key, value}, transfers ->
+      targets =
+        KVStore.HashRing.preference_list(key, remaining, KVStore.rf())
+  
+      Enum.reduce(targets, transfers, fn target, acc ->
+        Map.update(acc, target, [{key, value}], &[{key, value} | &1])
+      end)
+    end)
+    |> Enum.each(fn {target, entries} ->
+      merge(target, entries)
+    end)
+  
     :ok
   end
 
@@ -150,14 +159,14 @@ defmodule KVStore.Server do
   end
 
   def handle_call({:merge, _entries}, _from, state) do
-    # TODO (version 3): add every entry to the local data
-    {:reply, {:error, :not_implemented}, state}
+    new_data = Map.merge(state.data,Map.new(entries))
+    {:reply, :ok, %{state | data: new_data}}
   end
 
-  def handle_call({:drop, _keys}, _from, state) do
-    # TODO (version 3): remove every key from the local data
-    {:reply, {:error, :not_implemented}, state}
-  end
+def handle_call({:drop, keys}, _from, state) do
+  new_data = Map.drop(state.data, keys)
+  {:reply, :ok, %{state | data: new_data}}
+end
 
   def handle_call(:local_keys, _from, state), do: {:reply, Map.keys(state.data), state}
   def handle_call(:local_entries, _from, state), do: {:reply, Map.to_list(state.data), state}
