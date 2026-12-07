@@ -44,11 +44,59 @@ defmodule KVStore.Rebalance do
   @doc "Runs one rebalancing pass.  `old` and `new` are sorted node lists."
   @spec run([node()], [node()]) :: :ok
   def run(old, new) do
-    # TODO (version 3)
-    #
-    # Start from `Server.local_entries()`, work out the three lists above for
-    # each entry, and end with `Server.merge/2` and `Server.drop/2` calls.
-    _ = {old, new, HashRing, Server}
+    replication_factor = KVStore.rf()
+    local_entries = Server.local_entries()
+
+    {merge_batches, drop_batches, keys_to_drop_locally} =
+      Enum.reduce(local_entries, {%{}, %{}, []}, fn {key, value},
+                                                    {merges, drops, local_drops} ->
+        old_pref = HashRing.preference_list(key, old, replication_factor)
+        new_pref = HashRing.preference_list(key, new, replication_factor)
+
+        owner = Enum.find(old_pref, fn old_node -> old_node in new end)
+
+        if owner == node() do
+          entries_to_merge = new_pref -- old_pref
+
+          merge_batches =
+            Enum.reduce(entries_to_merge, merges, fn target, batches ->
+              Map.update(batches, target, [{key, value}], &[{key, value} | &1])
+            end)
+
+          entries_to_drop = old_pref -- new_pref
+
+          drop_batches =
+            Enum.reduce(entries_to_drop, drops, fn target, batches ->
+              Map.update(batches, target, [key], &[key | &1])
+            end)
+
+          local_drops =
+            if node() in new_pref, do: local_drops, else: [key | local_drops]
+
+          {merge_batches, drop_batches, local_drops}
+        else
+          {merges, drops, local_drops}
+        end
+      end)
+
+    merge_results =
+      Enum.map(merge_batches, fn {target, entries} ->
+        {target, Server.merge(target, Enum.reverse(entries))}
+      end)
+
+    all_merges_succeeded =
+      Enum.all?(merge_results, fn {_target, result} -> result == :ok end)
+
+    if all_merges_succeeded do
+      Enum.each(drop_batches, fn {target, keys} ->
+        Server.drop(target, Enum.reverse(keys))
+      end)
+    end
+
+    unless Enum.empty?(keys_to_drop_locally) do
+      Server.drop(node(), Enum.reverse(keys_to_drop_locally))
+    end
+
     :ok
   end
 end

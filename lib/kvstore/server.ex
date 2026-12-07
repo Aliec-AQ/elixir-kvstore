@@ -119,7 +119,7 @@ defmodule KVStore.Server do
     |> Enum.reduce(%{}, fn {key, value}, transfers ->
       targets =
         KVStore.HashRing.preference_list(key, remaining, KVStore.rf())
-  
+
       Enum.reduce(targets, transfers, fn target, acc ->
         Map.update(acc, target, [{key, value}], &[{key, value} | &1])
       end)
@@ -127,7 +127,7 @@ defmodule KVStore.Server do
     |> Enum.each(fn {target, entries} ->
       merge(target, entries)
     end)
-  
+
     :ok
   end
 
@@ -158,8 +158,8 @@ defmodule KVStore.Server do
     {:reply, :ok, %{state | data: Map.delete(state.data, key)}}
   end
 
-  def handle_call({:merge, _entries}, _from, state) do
-    new_data = Map.merge(state.data,Map.new(entries))
+  def handle_call({:merge, entries}, _from, state) do
+    new_data = Map.merge(state.data, Map.new(entries))
     {:reply, :ok, %{state | data: new_data}}
   end
 
