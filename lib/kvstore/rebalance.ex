@@ -42,7 +42,7 @@ defmodule KVStore.Rebalance do
   alias KVStore.{HashRing, Server}
 
   @doc "Runs one rebalancing pass.  `old` and `new` are sorted node lists."
-  @spec run([node()], [node()]) :: :ok
+  @spec run([node()], [node()]) :: :ok | {:error, {:merge_failed, [node()]}}
   def run(old, new) do
     replication_factor = KVStore.rf()
     local_entries = Server.local_entries()
@@ -91,12 +91,15 @@ defmodule KVStore.Rebalance do
       Enum.each(drop_batches, fn {target, keys} ->
         Server.drop(target, Enum.reverse(keys))
       end)
+
+      unless Enum.empty?(keys_to_drop_locally) do
+        Server.drop(node(), Enum.reverse(keys_to_drop_locally))
+      end
     end
 
-    unless Enum.empty?(keys_to_drop_locally) do
-      Server.drop(node(), Enum.reverse(keys_to_drop_locally))
+    case Enum.filter(merge_results, fn {_target, result} -> result != :ok end) do
+      [] -> :ok
+      failures -> {:error, {:merge_failed, Enum.map(failures, &elem(&1, 0))}}
     end
-
-    :ok
   end
 end
