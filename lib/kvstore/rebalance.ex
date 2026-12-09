@@ -56,7 +56,8 @@ defmodule KVStore.Rebalance do
         owner = Enum.find(old_pref, fn old_node -> old_node in new end)
 
         if owner == node() do
-          entries_to_merge = new_pref -- old_pref
+          # Replica transfers are only possible when this VM participates in distribution.
+          entries_to_merge = if Node.alive?(), do: new_pref -- old_pref, else: []
 
           merge_batches =
             Enum.reduce(entries_to_merge, merges, fn target, batches ->
