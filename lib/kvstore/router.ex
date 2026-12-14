@@ -23,7 +23,14 @@ defmodule KVStore.Router do
   @type key :: term()
   @type value :: term()
 
-  @doc "Stores `value` under `key`."
+  @doc """
+  Stores `value` under `key` on every replica, in parallel (W = N).
+
+  Succeeds as long as at least one replica took the write: under our failure
+  model a replica that does not answer is dead, and refusing the write would
+  make its whole share of the key space unwritable.  Rebalancing restores the
+  missing copies once membership notices the failure.
+  """
   @spec put(key(), value()) :: :ok | {:error, term()}
   def put(key, value) do
     case replicas(key) do
@@ -31,16 +38,20 @@ defmodule KVStore.Router do
         {:error, :no_servers}
 
       replicas ->
-        replicas
-        |> Enum.map(fn node -> Server.put(node, key, value) end)
-        |> Enum.reduce_while(:ok, fn
-          :ok, acc -> {:cont, acc}
-          {:error, reason}, _acc -> {:halt, {:error, reason}}
-        end)
+        results = on_replicas(replicas, fn node -> Server.put(node, key, value) end)
+        if :ok in results, do: :ok, else: hd(results)
     end
   end
 
-  @doc "Reads `key`."
+  @doc """
+  Reads `key` from one replica (R = 1), walking down the preference list.
+
+  Since every acknowledged write reached every live replica, the first node
+  that has the key holds its latest value, and a read usually costs a single
+  message.  A replica that is down, or that just joined and has not received
+  its data yet, is skipped.  An unreachable node never turns into
+  `:not_found`: that is only returned if some replica actually said so.
+  """
   @spec get(key()) :: {:ok, value()} | {:error, :not_found | term()}
   def get(key) do
     case replicas(key) do
@@ -48,14 +59,14 @@ defmodule KVStore.Router do
         {:error, :no_servers}
 
       replicas ->
-        replicas
-        |> Enum.map(fn node -> Server.get(node, key) end)
-        |> Enum.reduce_while({:error, :not_found}, fn
-          {:ok, value}, _acc -> {:halt, {:ok, value}}
-          {:error, :not_found}, acc -> {:cont, acc}
+        Enum.reduce_while(replicas, nil, fn node, miss ->
+          case Server.get(node, key) do
+            {:ok, value} -> {:halt, {:ok, value}}
+            {:error, :not_found} -> {:cont, {:error, :not_found}}
+            {:error, _reason} = error -> {:cont, miss || error}
+          end
         end)
     end
-
   end
 
   @doc "Removes `key`.  Succeeds whether or not the key existed."
@@ -67,12 +78,28 @@ defmodule KVStore.Router do
 
       replicas ->
         replicas
-        |> Enum.map(fn node -> Server.delete(node, key) end)
+        |> on_replicas(fn node -> Server.delete(node, key) end)
         |> Enum.reduce_while(:ok, fn
           :ok, acc -> {:cont, acc}
           {:error, reason}, _acc -> {:halt, {:error, reason}}
         end)
     end
+  end
+
+  # Calls `fun` on every node in parallel; replies come back in node order.
+  # Server.safe_call/2 already turns a dead node into {:error, ...}, so the
+  # task timeout is only a backstop, set just above the server call timeout.
+  defp on_replicas(nodes, fun) do
+    nodes
+    |> Task.async_stream(fun,
+      max_concurrency: length(nodes),
+      timeout: KVStore.request_timeout() + 500,
+      on_timeout: :kill_task
+    )
+    |> Enum.map(fn
+      {:ok, reply} -> reply
+      {:exit, reason} -> {:error, {:task_failed, reason}}
+    end)
   end
 
   @doc """

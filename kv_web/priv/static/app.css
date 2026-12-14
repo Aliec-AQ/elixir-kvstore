@@ -1,0 +1,79 @@
+:root {
+  --bg: #f4f5f7; --card: #fff; --text: #1d2026; --muted: #6b7280; --border: #e2e5e9;
+  --accent: #4f46e5; --accent-hover: #4338ca; --ok: #047857; --ok-bg: #ecfdf5;
+  --err: #b91c1c; --err-bg: #fef2f2; --soft: #f1f2f5;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1115; --card: #181b21; --text: #e6e8eb; --muted: #9aa1ab; --border: #2a2e36;
+    --accent: #818cf8; --accent-hover: #6366f1; --ok: #34d399; --ok-bg: #0f2a22;
+    --err: #f87171; --err-bg: #2d1414; --soft: #21252c;
+    color-scheme: dark;
+  }
+}
+
+* { box-sizing: border-box; }
+body {
+  max-width: 760px; margin: 0 auto; padding: 2rem 1rem 4rem;
+  background: var(--bg); color: var(--text);
+  font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+code, pre { font-family: ui-monospace, "Cascadia Code", Menlo, monospace; font-size: .9em; }
+
+header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.5rem; }
+h1 { margin: 0; font-size: 1.5rem; letter-spacing: -.02em; }
+h2 { margin: 0 0 1rem; font-size: 1rem; display: flex; align-items: center; gap: .5rem; }
+.pill { padding: .25rem .7rem; border-radius: 999px; background: var(--card); border: 1px solid var(--border); color: var(--muted); font-size: .8rem; }
+
+.card {
+  background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+  padding: 1.25rem 1.5rem; margin-bottom: 1.25rem;
+  box-shadow: 0 1px 2px rgb(0 0 0 / .04);
+}
+
+form { display: grid; grid-template-columns: 1fr 2fr; gap: .6rem; }
+.actions { grid-column: 1 / -1; display: flex; gap: .5rem; }
+@media (max-width: 520px) { form { grid-template-columns: 1fr; } }
+
+input {
+  width: 100%; padding: .55rem .75rem; font: inherit; color: var(--text);
+  background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+}
+input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
+
+button {
+  padding: .5rem 1.1rem; font: inherit; font-weight: 500; cursor: pointer;
+  border: 1px solid transparent; border-radius: 8px; background: var(--accent); color: #fff;
+  transition: background .15s, border-color .15s;
+}
+button:hover { background: var(--accent-hover); }
+button.secondary { background: var(--soft); color: var(--text); border-color: var(--border); }
+button.secondary:hover { border-color: var(--muted); }
+button.danger { background: transparent; color: var(--err); border-color: var(--err); margin-left: auto; }
+button.danger:hover { background: var(--err-bg); }
+
+.result { margin: 1rem 0 0; padding: .75rem 1rem; border-radius: 8px; border-left: 4px solid; }
+.result.ok { background: var(--ok-bg); border-color: var(--ok); }
+.result.err { background: var(--err-bg); border-color: var(--err); }
+.result .op { font-size: .8rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.result .op code { text-transform: none; color: var(--text); }
+.result pre { margin: .25rem 0 0; white-space: pre-wrap; word-break: break-word; }
+
+.live { font-size: .7rem; font-weight: 500; color: var(--ok); display: inline-flex; align-items: center; gap: .3rem; }
+.live::before { content: ""; width: .45rem; height: .45rem; border-radius: 50%; background: var(--ok); animation: pulse 2s infinite; }
+@keyframes pulse { 50% { opacity: .3; } }
+
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem; margin-bottom: 1.25rem; }
+.tile { background: var(--soft); border-radius: 10px; padding: .9rem 1rem; }
+.tile b { display: block; font-size: 1.6rem; font-variant-numeric: tabular-nums; line-height: 1.2; }
+.tile span { color: var(--muted); font-size: .8rem; }
+
+table { width: 100%; border-collapse: collapse; }
+th { text-align: left; font-weight: 500; font-size: .8rem; color: var(--muted); padding: .4rem .5rem; border-bottom: 1px solid var(--border); }
+td { padding: .55rem .5rem; border-bottom: 1px solid var(--border); }
+tr:last-child td { border-bottom: 0; }
+tr:hover td { background: var(--soft); }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.err { color: var(--err); }
+.result.err { color: inherit; }

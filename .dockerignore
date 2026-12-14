@@ -1,6 +1,5 @@
-.git
-.elixir_ls
 _build
 deps
 log
-test
+kv_web/_build
+kv_web/deps

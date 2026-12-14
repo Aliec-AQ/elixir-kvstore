@@ -1,4 +1,4 @@
-.PHONY: tests demos
+.PHONY: tests demos harness start stop
 
 tests: 
 	mix test test/hash_ring_test.exs
@@ -10,4 +10,12 @@ demos:
 	./scripts/demo.sh 5
 
 harness:
-	mix test test/test_implementation.exs
+	mix test test/implementation_test.exs
+
+start:
+	scripts/docker-network.sh 20
+	scripts/docker-web.sh up
+
+stop:
+	scripts/docker-web.sh down
+	scripts/docker-network.sh down
