@@ -23,6 +23,11 @@ example, with `KVStore.Router.put("hello", "world")`,
 `KVStore.Router.info()`. Detach from the shell with Ctrl-P then Ctrl-Q, or
 press Ctrl-C twice to stop the IEx container.
 
+Use this command to start the Phoenix Frontend. It can be accessed at this url : [http://localhost:4000](http://localhost:4000)
+```sh
+scripts/docker-web.sh up
+```
+
 Run `scripts/docker-stats.sh` to print live membership, the replication factor,
 per-server key counts, and the total stored key copies. Stop and remove the
 cluster with `scripts/docker-network.sh down`. The server count defaults to 3;
@@ -30,3 +35,4 @@ pass another positive integer to `up` to change it. Startup seeds 10,000
 replicated entries (`seed:1` through `seed:10000`) by default; set
 `KV_INITIAL_KEYS` to change the count or `0` to disable seeding. Set
 `KV_COOKIE` on both scripts to use a cookie other than `kvstore`.
+
